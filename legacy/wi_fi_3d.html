@@ -1,0 +1,2101 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Wi-Fi 原理與路由器立體拆解 3D 互動實驗室</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- GSAP 3 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <!-- Tone.js 14 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #060b14;
+      color: #f1f5f9;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none; /* 確保手機單指旋轉與雙指縮放流暢 */
+    }
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+    .floating-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.25s ease, transform 0.2s ease;
+    }
+    .floating-label:hover {
+      transform: translate(-50%, -108%) scale(1.05);
+    }
+    /* 自訂捲軸 */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.45);
+      border-radius: 999px;
+    }
+    /* 玻璃擬態卡片 */
+    .glass-panel {
+      background: rgba(10, 18, 34, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .light-ui .glass-panel {
+      background: rgba(248, 250, 252, 0.86);
+      color: #0f172a;
+      border: 1px solid rgba(14, 165, 233, 0.35);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    }
+    /* 滑桿樣式 */
+    input[type="range"].tech-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #a855f7);
+      outline: none;
+    }
+    input[type="range"].tech-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 3px solid #38bdf8;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+    }
+  </style>
+</head>
+<body class="dark-ui">
+  <!-- 3D 畫布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D 懸浮標籤層 -->
+  <div id="labels-layer"></div>
+
+  <!-- 頂部導覽與即時狀態列 -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- 左側標題與即時遙測 -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto max-w-full">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center shrink-0 shadow-lg shadow-cyan-500/30">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z" />
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-bold tracking-wide truncate">Wi-Fi 原理與路由器立體拆解 3D 實驗室</h1>
+        <div class="flex items-center gap-2 text-[11px] opacity-80 font-mono-tech">
+          <span id="hud-band-badge" class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-semibold">5 GHz</span>
+          <span id="hud-speed">1,840 Mbps</span>
+          <span class="hidden sm:inline">|</span>
+          <span id="hud-rssi" class="hidden sm:inline">牆後 -54 dBm</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側快捷操作按鈕 -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-reset-overview" title="一鍵回到全景"
+        class="glass-panel hover:bg-cyan-500/25 active:scale-95 transition rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer">
+        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+        </svg>
+        <span>回到全景</span>
+      </button>
+
+      <button id="btn-toggle-panel" title="展開/收合控制面板"
+        class="glass-panel hover:bg-indigo-500/25 active:scale-95 transition rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer">
+        <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+        </svg>
+        <span id="toggle-panel-text">控制面板</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 右側主控與教學面板（可收合，RWD 響應式） -->
+  <aside id="control-panel"
+    class="fixed top-16 right-3 bottom-16 w-[calc(100vw-24px)] sm:w-80 md:w-[340px] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden transition-all duration-300 translate-x-0">
+    <!-- 分頁導覽 -->
+    <div class="grid grid-cols-4 border-b border-cyan-500/20 text-xs font-semibold shrink-0">
+      <button class="tab-btn py-2.5 text-center border-b-2 border-cyan-400 text-cyan-400 bg-cyan-500/10 cursor-pointer" data-tab="explode">立體拆解</button>
+      <button class="tab-btn py-2.5 text-center border-b-2 border-transparent opacity-75 hover:opacity-100 cursor-pointer" data-tab="physics">動作原理</button>
+      <button class="tab-btn py-2.5 text-center border-b-2 border-transparent opacity-75 hover:opacity-100 cursor-pointer" data-tab="quiz">知識測驗</button>
+      <button class="tab-btn py-2.5 text-center border-b-2 border-transparent opacity-75 hover:opacity-100 cursor-pointer" data-tab="settings">⚙️ 設定</button>
+    </div>
+
+    <!-- 分頁內容區 -->
+    <div class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-4">
+      <!-- Tab 1: 立體拆解 -->
+      <div id="tab-explode" class="tab-content space-y-4">
+        <div class="p-3 rounded-xl bg-slate-900/40 border border-cyan-500/20 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-cyan-300">立體爆炸拆解程度</span>
+            <span id="explode-percent" class="font-mono-tech font-bold text-cyan-400">0%</span>
+          </div>
+          <input id="explode-slider" type="range" min="0" max="100" value="0" class="w-full tech-slider" />
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-explode-full" class="py-1.5 px-2.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-xs font-semibold transition cursor-pointer">
+              🚀 一鍵完全拆解
+            </button>
+            <button id="btn-explode-reset" class="py-1.5 px-2.5 rounded-lg bg-slate-700/50 hover:bg-slate-600/60 border border-slate-500/40 text-xs font-semibold transition cursor-pointer">
+              🔄 組合復位
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold opacity-80 flex items-center justify-between">
+            <span>路由器 9 大核心硬體構造（點擊特寫）</span>
+          </div>
+          <div id="parts-list" class="space-y-1.5">
+            <!-- 由 JS 動態生成 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: 動作原理 -->
+      <div id="tab-physics" class="tab-content hidden space-y-4">
+        <!-- 頻段切換 -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-cyan-300">Wi-Fi 運作頻段（波長與速率）</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button class="band-btn py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/25 text-xs font-bold transition cursor-pointer" data-band="2.4G">
+              <div class="text-amber-400">2.4 GHz</div>
+              <div class="text-[10px] opacity-75">長波長・廣覆蓋</div>
+            </button>
+            <button class="band-btn py-2 rounded-xl border-2 border-cyan-400 bg-cyan-500/25 text-xs font-bold transition cursor-pointer" data-band="5G">
+              <div class="text-cyan-300">5 GHz</div>
+              <div class="text-[10px] opacity-75">中波長・高網速</div>
+            </button>
+            <button class="band-btn py-2 rounded-xl border border-purple-500/40 bg-purple-500/10 hover:bg-purple-500/25 text-xs font-bold transition cursor-pointer" data-band="6G">
+              <div class="text-purple-400">6 GHz</div>
+              <div class="text-[10px] opacity-75">短波長・極速</div>
+            </button>
+          </div>
+          <p id="band-desc" class="text-[11px] leading-relaxed opacity-85 bg-slate-900/35 p-2.5 rounded-xl border border-slate-700/50">
+            5 GHz 頻段支援 80/160 MHz 頻寬，兼顧高速傳輸與適中穿透力，適合高畫質串流與線上遊戲。
+          </p>
+        </div>
+
+        <!-- 穿牆材質切換 -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-cyan-300">穿牆實測模擬障礙牆</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button class="wall-btn py-2 rounded-xl border border-slate-600 bg-slate-800/40 hover:bg-slate-700/60 text-xs font-semibold transition cursor-pointer" data-wall="none">無阻隔</button>
+            <button class="wall-btn py-2 rounded-xl border-2 border-amber-400 bg-amber-500/20 text-xs font-semibold transition cursor-pointer" data-wall="wood">木質隔間</button>
+            <button class="wall-btn py-2 rounded-xl border border-slate-600 bg-slate-800/40 hover:bg-slate-700/60 text-xs font-semibold transition cursor-pointer" data-wall="concrete">鋼筋水泥</button>
+          </div>
+          <div class="flex items-center justify-between text-[11px] font-mono-tech px-1 opacity-85">
+            <span>穿透衰減：<strong id="wall-loss-text" class="text-amber-400">-4 dB</strong></span>
+            <span>牆後訊號：<strong id="wall-rssi-text" class="text-cyan-400">-54 dBm</strong></span>
+          </div>
+        </div>
+
+        <!-- 關鍵技術開關 -->
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-cyan-300">Wi-Fi 7 核心技術視覺化</div>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/35 border border-slate-700/50 cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold">波束成形 (Beamforming)</div>
+              <div class="text-[10px] opacity-70">定向聚焦追蹤移動中的掃地機器人</div>
+            </div>
+            <input id="chk-beamforming" type="checkbox" checked class="w-4 h-4 accent-cyan-400 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/35 border border-slate-700/50 cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold">OFDMA 多工封包流</div>
+              <div class="text-[10px] opacity-70">彩色子載波同時傳送至多台終端</div>
+            </div>
+            <input id="chk-ofdma" type="checkbox" checked class="w-4 h-4 accent-cyan-400 cursor-pointer" />
+          </label>
+          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/35 border border-slate-700/50 cursor-pointer">
+            <div>
+              <div class="text-xs font-semibold">3D 電磁波擴散波紋</div>
+              <div class="text-[10px] opacity-70">呈現不同頻段波長與覆蓋範圍</div>
+            </div>
+            <input id="chk-waves" type="checkbox" checked class="w-4 h-4 accent-cyan-400 cursor-pointer" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Tab 3: 知識測驗 -->
+      <div id="tab-quiz" class="tab-content hidden space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-cyan-300">Wi-Fi 原理與結構探究測驗</span>
+          <span id="quiz-score" class="font-mono-tech px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">得分 0 / 5</span>
+        </div>
+        <div id="quiz-container" class="space-y-3">
+          <!-- JS 動態生成 -->
+        </div>
+      </div>
+
+      <!-- Tab 4: 系統設定 -->
+      <div id="tab-settings" class="tab-content hidden space-y-2.5">
+        <div class="text-xs font-bold text-cyan-300 mb-1">音訊、導覽與展場顯示設定</div>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/35 border border-slate-700/50 cursor-pointer">
+          <span class="text-xs font-semibold">🔊 Tone.js 互動合成音效</span>
+          <input id="set-sound" type="checkbox" checked class="w-4 h-4 accent-cyan-400 cursor-pointer" />
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/35 border border-slate-700/50 cursor-pointer">
+          <span class="text-xs font-semibold">🗣️ 中文語音導覽 (zh-TW)</span>
+          <input id="set-speech" type="checkbox" checked class="w-4 h-4 accent-cyan-400 cursor-pointer" />
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/35 border border-slate-700/50 cursor-pointer">
+          <span class="text-xs font-semibold">🏷️ 3D 懸浮角色與裝置標籤</span>
+          <input id="set-labels" type="checkbox" checked class="w-4 h-4 accent-cyan-400 cursor-pointer" />
+        </label>
+
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/35 border border-slate-700/50 cursor-pointer">
+          <span class="text-xs font-semibold">🔄 場景自動緩慢旋轉</span>
+          <input id="set-autorotate" type="checkbox" class="w-4 h-4 accent-cyan-400 cursor-pointer" />
+        </label>
+
+        <div class="p-2.5 rounded-xl bg-slate-900/35 border border-slate-700/50 space-y-2">
+          <div class="text-xs font-semibold">💡 展場燈光主題</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="theme-dark" class="py-1.5 rounded-lg border-2 border-cyan-400 bg-cyan-500/20 text-xs font-semibold cursor-pointer">科技暗黑</button>
+            <button id="theme-light" class="py-1.5 rounded-lg border border-slate-600 bg-slate-800/40 text-xs font-semibold cursor-pointer">展場明亮</button>
+          </div>
+        </div>
+
+        <div class="text-[11px] opacity-75 leading-relaxed p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20">
+          <strong>操作提示：</strong><br />
+          • 桌面：左鍵拖曳旋轉、滾輪縮放、右鍵平移<br />
+          • 手機：單指旋轉、雙指捏合縮放<br />
+          • 點擊 3D 路由器零件或 4 位實驗室角色即可特寫與聽取語音導覽！
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 左下角互動教學詳情卡（點擊零件或角色時彈出） -->
+  <div id="info-card"
+    class="fixed bottom-16 left-3 z-20 w-[calc(100vw-24px)] sm:w-96 glass-panel rounded-2xl p-4 transition-all duration-300 translate-y-6 opacity-0 pointer-events-none">
+    <div class="flex items-start justify-between gap-2 mb-2">
+      <div class="flex items-center gap-2">
+        <span id="info-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-500/25 text-cyan-300">硬體構造</span>
+        <h2 id="info-title" class="text-sm sm:text-base font-bold">標題</h2>
+      </div>
+      <button id="btn-close-info" class="p-1 rounded-lg hover:bg-slate-700/50 cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <p id="info-desc" class="text-xs leading-relaxed opacity-90 mb-3"></p>
+    <div id="info-specs" class="text-[11px] font-mono-tech bg-slate-900/45 border border-cyan-500/20 rounded-xl p-2 mb-3 hidden"></div>
+    <div class="flex items-center gap-2">
+      <button id="btn-info-speak" class="flex-1 py-1.5 px-3 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+        <span>🔊 語音導覽</span>
+      </button>
+      <button id="btn-info-action" class="hidden flex-1 py-1.5 px-3 rounded-xl bg-indigo-500/30 hover:bg-indigo-500/50 border border-indigo-400/50 text-xs font-semibold cursor-pointer">
+        執行示範
+      </button>
+    </div>
+  </div>
+
+  <!-- 底部快速視角導覽列 -->
+  <nav class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-24px)] glass-panel rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto custom-scroll">
+    <button class="cam-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/25 text-cyan-300 border border-cyan-400/40 cursor-pointer" data-view="overview">🌐 全景俯瞰</button>
+    <button class="cam-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold hover:bg-slate-700/40 cursor-pointer" data-view="exploded">🧩 立體拆解核心</button>
+    <button class="cam-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold hover:bg-slate-700/40 cursor-pointer" data-view="pcb">⚡ PCB 晶片特寫</button>
+    <button class="cam-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold hover:bg-slate-700/40 cursor-pointer" data-view="wall">🧱 穿牆實測區</button>
+    <button class="cam-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold hover:bg-slate-700/40 cursor-pointer" data-view="screens">📊 3D 監控螢幕牆</button>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 1. 狀態與教學資料庫
+    // =========================================================================
+    const AppState = {
+      explode: 0, // 0 ~ 1
+      band: '5G', // '2.4G' | '5G' | '6G'
+      wall: 'wood', // 'none' | 'wood' | 'concrete'
+      beamforming: true,
+      ofdma: true,
+      waves: true,
+      soundEnabled: true,
+      speechEnabled: true,
+      labelsEnabled: true,
+      autoRotate: false,
+      theme: 'dark',
+      selectedObject: null,
+      robotAngle: 0,
+      simTime: 0,
+      metrics: {
+        speedMbps: 1840,
+        latencyMs: 6.4,
+        rssiDbm: -54,
+        socTemp: 52.3,
+        cpuLoad: 38,
+        fanRpm: 2450,
+        clients: 5
+      }
+    };
+
+    const BAND_CONFIG = {
+      '2.4G': {
+        name: '2.4 GHz',
+        color: 0xf59e0b,
+        hex: '#f59e0b',
+        waveSpeed: 1.4,
+        waveDensity: 0.7,
+        baseSpeed: 574,
+        baseLatency: 12.5,
+        baseRssi: -42,
+        wallLoss: { none: 0, wood: -2, concrete: -8 },
+        channelWidth: '40 MHz',
+        toneFreq: 261.63,
+        desc: '2.4 GHz 波長最長（約 12.5 cm），繞射與穿牆能力最佳、覆蓋範圍最廣，但頻寬較窄且容易受藍牙或微波爐干擾。'
+      },
+      '5G': {
+        name: '5 GHz',
+        color: 0x06b6d4,
+        hex: '#06b6d4',
+        waveSpeed: 2.1,
+        waveDensity: 1.2,
+        baseSpeed: 2402,
+        baseLatency: 5.8,
+        baseRssi: -48,
+        wallLoss: { none: 0, wood: -5, concrete: -16 },
+        channelWidth: '160 MHz',
+        toneFreq: 392.0,
+        desc: '5 GHz 頻段支援 80/160 MHz 大頻寬，兼顧高速傳輸與適中穿透力，適合 4K 影音串流與低延遲線上遊戲。'
+      },
+      '6G': {
+        name: '6 GHz',
+        color: 0xa855f7,
+        hex: '#a855f7',
+        waveSpeed: 3.0,
+        waveDensity: 1.8,
+        baseSpeed: 5764,
+        baseLatency: 2.1,
+        baseRssi: -52,
+        wallLoss: { none: 0, wood: -9, concrete: -26 },
+        channelWidth: '320 MHz',
+        toneFreq: 587.33,
+        desc: 'Wi-Fi 7 專屬 6 GHz 頻段擁有 320 MHz 超寬頻道與極低干擾，速率極快，但波長最短（約 5 cm），遇到水泥牆衰減最明顯。'
+      }
+    };
+
+    // 路由器 9 大硬體零件資料
+    const ROUTER_PARTS_DATA = [
+      {
+        id: 'topCover',
+        name: '1. 上蓋外殼與散熱格柵',
+        badge: '外觀與熱流設計',
+        desc: '採用高強度 ABS 幾何裝甲造型與大面積導流散熱格柵，能引導內部熱空氣向上排出，同時避免使用全金屬外殼以免屏蔽內部天線訊號。',
+        specs: '材質: 阻燃工程塑膠 | 氣流設計: 煙囪效應對流孔',
+        explodeOffset: { x: 0, y: 2.8, z: 0 }
+      },
+      {
+        id: 'ledModule',
+        name: '2. LED 狀態指示燈與導光模組',
+        badge: '狀態視覺監控',
+        desc: '透過精密壓克力導光柱將主機板上的 SMD LED 光線引導至前端面板，即時顯示電源、WAN 網際網路連線與 2.4G / 5G / 6G 三頻運作狀態。',
+        specs: '燈號: PWR / WAN / 2.4G / 5G / 6G | 功耗: <0.2W',
+        explodeOffset: { x: 0, y: 2.1, z: 1.0 }
+      },
+      {
+        id: 'heatsinkFan',
+        name: '3. 鋁合金散熱鰭片與溫控風扇',
+        badge: '主動式散熱系統',
+        desc: 'Wi-Fi 7 多頻段高速運算會產生可觀熱量。大面積鋁合金鰭片負責導熱，搭配 PWM 溫控渦輪風扇，轉速會隨網路流量與 SoC 溫度自動調節。',
+        specs: '散熱片: 陽極氧化鋁 | 風扇: 1500~4200 RPM PWM',
+        explodeOffset: { x: 0, y: 1.55, z: 0 }
+      },
+      {
+        id: 'socChip',
+        name: '4. 多核心 SoC 網路處理器晶片',
+        badge: '路由器大腦',
+        desc: '位於主機板正中央的四核心 ARM 網路專用處理器，負責 NAT 封包轉發、OFDMA 資源排程、WPA3 硬體加解密與 QoS 流量管理。',
+        specs: '架構: Quad-Core 2.6GHz | 製程: 6nm | 硬體加速引擎',
+        explodeOffset: { x: 0, y: 0.95, z: 0 }
+      },
+      {
+        id: 'rfFrontend',
+        name: '5. RF 射頻前端與 PA/LNA 放大晶片',
+        badge: '電磁波轉換核心',
+        desc: '負責將數位封包調變為高頻電磁波（4096-QAM）。內含 PA（功率放大器）增強發射訊號，以及 LNA（低雜訊放大器）接收微弱的遠端裝置回傳訊號。',
+        specs: '調變: 4096-QAM | 晶片組: 獨立高功率 FEM 模組',
+        explodeOffset: { x: 0, y: 0.55, z: 0 }
+      },
+      {
+        id: 'pcbBoard',
+        name: '6. 多層核心 PCB 主機板',
+        badge: '電路骨幹',
+        desc: '採用 6~8 層高頻阻抗控制電路板，佈滿金色銅箔走線、固態電容、濾波電感與金屬 EMI 防電磁干擾屏蔽罩，確保高速訊號純淨穩定。',
+        specs: '層數: 8-Layer PCB | 屏蔽: 鍍錫鋼板 EMI Shield',
+        explodeOffset: { x: 0, y: 0.0, z: 0 }
+      },
+      {
+        id: 'antennas',
+        name: '7. 8 支高增益 MIMO 天線陣列',
+        badge: '空間多工與波束成形',
+        desc: '透過多支天線同時收發獨立資料流（MU-MIMO），並利用相位差精準合成「波束成形 (Beamforming)」定向訊號，大幅提升傳輸速率與距離。',
+        specs: '配置: 8x 外置全向高增益偶極天線 | 支援 4x4 MIMO',
+        explodeOffset: { x: 0, y: 0.25, z: 0 }
+      },
+      {
+        id: 'ioPorts',
+        name: '8. 後端 I/O 連接埠模組',
+        badge: '有線骨幹介面',
+        desc: '包含連接光纖數據機的 10G/2.5G WAN 埠、4 組高速 LAN RJ45 乙太網路埠與 DC 電源介面，內部具備網路變壓器以隔離突波雜訊。',
+        specs: 'WAN: 10GbE | LAN: 4x 2.5GbE | 電源: 12V 4A DC',
+        explodeOffset: { x: 0, y: 0.0, z: -1.4 }
+      },
+      {
+        id: 'bottomBase',
+        name: '9. 底部金屬防滑底座與氣流孔',
+        badge: '穩固與進氣',
+        desc: '強化底盤結構並配備進氣散熱孔，讓冷空氣從底部吸入、流經主機板與散熱鰭片後由上方排出，形成完整散熱風道。',
+        specs: '結構: 金屬配重板 + 橡膠防滑腳墊',
+        explodeOffset: { x: 0, y: -1.1, z: 0 }
+      }
+    ];
+
+    // 4 位可互動教學角色資料
+    const CHARACTERS_DATA = [
+      {
+        id: 'char_chen',
+        name: '陳架構師',
+        role: '硬體拆解專家',
+        color: '#38bdf8',
+        suitColor: 0x1e3a8a,
+        pos: { x: 3.6, y: 0, z: 2.6 },
+        rotY: -0.7,
+        desc: '歡迎來到硬體拆解區！路由器不只是塑膠盒子，它其實是一台高度精密的網路電腦。點擊下方按鈕，讓我為您現場展開 Wi-Fi 7 路由器的 9 大立體內部結構！',
+        actionLabel: '🚀 啟動立體拆解展示',
+        actionType: 'explodeDemo'
+      },
+      {
+        id: 'char_lin',
+        name: '林博士',
+        role: '射頻物理學家',
+        color: '#a855f7',
+        suitColor: 0x581c87,
+        pos: { x: -4.2, y: 0, z: 2.0 },
+        rotY: 0.85,
+        desc: 'Wi-Fi 本質上是電磁波！頻率越高（如 6 GHz），單位時間能承載的資料量越大，但波長越短、遇到水泥牆的衰減也越劇烈。試著切換不同頻段與牆面材質觀察變化吧！',
+        actionLabel: '🧱 切換水泥牆實測 6GHz',
+        actionType: 'wallDemo'
+      },
+      {
+        id: 'char_su',
+        name: '蘇工程師',
+        role: '通訊協定專家',
+        color: '#10b981',
+        suitColor: 0x065f46,
+        pos: { x: -2.6, y: 0, z: -4.6 },
+        rotY: 0.3,
+        desc: '從光纖機櫃進來的資料封包，經過路由器 SoC 運算與 WPA3 加密後，會透過 OFDMA 技術把頻道切割成多個子載波，讓所有手機與筆電同時收發不塞車！',
+        actionLabel: '📊 檢視 3D 監控螢幕牆',
+        actionType: 'screensDemo'
+      },
+      {
+        id: 'char_mei',
+        name: '小美',
+        role: '智慧家庭測試員',
+        color: '#f59e0b',
+        suitColor: 0x9a3412,
+        pos: { x: -7.0, y: 0, z: -1.8 },
+        rotY: 1.25,
+        desc: '我在隔間牆後方的測試區拿著平板實測！如果路由器藏在弱電箱或隔了兩道水泥牆，訊號就會掉到 -75 dBm 以下。擺放在家中高處中央，並開啟波束成形效果最好喔！',
+        actionLabel: '📡 開啟波束成形追蹤',
+        actionType: 'beamDemo'
+      }
+    ];
+
+    // 5 題互動知識測驗
+    const QUIZ_DATA = [
+      {
+        q: '1. 哪一個 Wi-Fi 頻段的波長最長、穿牆與覆蓋能力最好？',
+        options: ['2.4 GHz', '5 GHz', '6 GHz', '60 GHz'],
+        ans: 0,
+        explain: '2.4 GHz 頻率最低、波長最長（約 12.5 公分），繞射與穿透牆壁的能力最佳。'
+      },
+      {
+        q: '2. 路由器中負責 NAT 封包轉發、OFDMA 排程與 WPA3 加密的核心零件是？',
+        options: ['底部防滑墊', '多核心 SoC 處理器', 'LED 導光條', 'DC 電源孔'],
+        ans: 1,
+        explain: '多核心 SoC（系統單晶片）是路由器的大腦，負責所有高速封包運算與資安加密。'
+      },
+      {
+        q: '3. 哪一項技術能讓路由器像探照燈一樣，將無線訊號精準聚焦追蹤移動中的掃地機器人？',
+        options: ['波束成形 (Beamforming)', 'WPA3 加密', 'RJ45 乙太網路', '鋁合金散熱'],
+        ans: 0,
+        explain: '波束成形利用多天線的相位差，將電磁波能量集中朝向特定終端裝置發射。'
+      },
+      {
+        q: '4. Wi-Fi 6 / Wi-Fi 7 導入的 OFDMA 技術主要解決什麼問題？',
+        options: ['降低路由器重量', '讓多台裝置同時共享頻道傳輸，減少排隊延遲', '取代光纖數據機', '增加外殼散熱孔'],
+        ans: 1,
+        explain: 'OFDMA 將頻道細分為多個子載波（RU），讓路由器一次就能同時傳送封包給多個終端。'
+      },
+      {
+        q: '5. 當 6 GHz 訊號穿過「鋼筋水泥牆」時，會發生什麼現象？',
+        options: ['訊號反而變強', '完全不會衰減', '衰減最劇烈，牆後 dBm 數值明顯下降', '自動變成有線網路'],
+        ans: 2,
+        explain: '高頻短波長的 6 GHz 電磁波遇到高密度鋼筋水泥牆時，反射與吸收損耗最大。'
+      }
+    ];
+
+    // =========================================================================
+    // 2. Tone.js 合成音訊與 Web Speech API 語音管理器
+    // =========================================================================
+    const AudioMgr = {
+      ready: false,
+      synth: null,
+      poly: null,
+      init() {
+        if (this.ready) return;
+        try {
+          Tone.start();
+          this.synth = new Tone.Synth({
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.2 }
+          }).toDestination();
+          this.synth.volume.value = -14;
+
+          this.poly = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.02, decay: 0.2, sustain: 0.1, release: 0.4 }
+          }).toDestination();
+          this.poly.volume.value = -16;
+          this.ready = true;
+        } catch (e) {
+          console.warn('Tone.js init skipped:', e);
+        }
+      },
+      playClick() {
+        if (!AppState.soundEnabled) return;
+        this.init();
+        if (this.synth) this.synth.triggerAttackRelease('C6', '32n');
+      },
+      playBand(freq) {
+        if (!AppState.soundEnabled) return;
+        this.init();
+        if (this.poly) {
+          this.poly.triggerAttackRelease([freq, freq * 1.25, freq * 1.5], '8n');
+        }
+      },
+      playServo(val) {
+        if (!AppState.soundEnabled) return;
+        this.init();
+        if (this.synth) {
+          const f = 180 + val * 360;
+          this.synth.triggerAttackRelease(f, '64n');
+        }
+      },
+      playSuccess() {
+        if (!AppState.soundEnabled) return;
+        this.init();
+        if (this.poly) this.poly.triggerAttackRelease(['C5', 'E5', 'G5'], '8n');
+      },
+      playError() {
+        if (!AppState.soundEnabled) return;
+        this.init();
+        if (this.synth) this.synth.triggerAttackRelease('F3', '16n');
+      }
+    };
+
+    const SpeechMgr = {
+      speak(text) {
+        if (!AppState.speechEnabled || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'zh-TW';
+          utter.rate = 1.08;
+          utter.pitch = 1.0;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          console.warn('Speech error:', e);
+        }
+      },
+      stop() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      }
+    };
+
+    // =========================================================================
+    // 3. Three.js 場景、燈光、鏡頭與控制器初始化
+    // =========================================================================
+    let scene, camera, renderer, controls;
+    let hemiLight, dirLight, stageLight, accentLight1, accentLight2;
+    const interactiveObjects = []; // 可點擊的 3D 物件群組
+    const partGroups = {}; // 路由器 9 大零件群組
+    const antennaPivots = []; // 8 支天線樞紐
+    let fanBladeGroup = null;
+    let socPulseRing = null;
+    let ledDots = [];
+    let holoRings = [];
+    let testWallMesh = null;
+    let testWallRebarGroup = null;
+    let robotGroup = null;
+    let robotRadar = null;
+    let beamToRobot = null;
+    let beamToLaptop = null;
+    let waveRings = [];
+    let fiberPackets = [];
+    let ofdmaPackets = [];
+    let characterModels = [];
+    let screenCanvases = [];
+    let serverLeds = [];
+    let highlightBox = null;
+
+    // 預設鏡頭視角
+    const CAMERA_VIEWS = {
+      overview: { pos: { x: 9.5, y: 7.2, z: 10.5 }, target: { x: -0.5, y: 1.5, z: 0 } },
+      exploded: { pos: { x: 4.2, y: 3.6, z: 4.8 }, target: { x: 0, y: 2.2, z: 0 } },
+      pcb: { pos: { x: 2.2, y: 3.8, z: 2.6 }, target: { x: 0, y: 1.8, z: 0 } },
+      wall: { pos: { x: -3.2, y: 4.5, z: 7.2 }, target: { x: -5.2, y: 1.4, z: -0.5 } },
+      screens: { pos: { x: 0.5, y: 3.8, z: 3.2 }, target: { x: 0, y: 3.2, z: -6.8 } }
+    };
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060b14);
+      scene.fog = new THREE.FogExp2(0x060b14, 0.022);
+
+      camera = new THREE.PerspectiveCamera(48, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(CAMERA_VIEWS.overview.pos.x, CAMERA_VIEWS.overview.pos.y, CAMERA_VIEWS.overview.pos.z);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.maxPolarAngle = Math.PI / 2 - 0.04;
+      controls.minDistance = 2.2;
+      controls.maxDistance = 24;
+      controls.target.set(CAMERA_VIEWS.overview.target.x, CAMERA_VIEWS.overview.target.y, CAMERA_VIEWS.overview.target.z);
+
+      // 燈光層次
+      hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x0f172a, 0.75);
+      scene.add(hemiLight);
+
+      dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      dirLight.position.set(8, 14, 9);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 1;
+      dirLight.shadow.camera.far = 35;
+      const d = 14;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      scene.add(dirLight);
+
+      stageLight = new THREE.PointLight(0x38bdf8, 1.6, 12);
+      stageLight.position.set(0, 4.5, 0);
+      scene.add(stageLight);
+
+      accentLight1 = new THREE.PointLight(0xa855f7, 0.9, 14);
+      accentLight1.position.set(-6, 4, -3);
+      scene.add(accentLight1);
+
+      accentLight2 = new THREE.PointLight(0x10b981, 0.8, 14);
+      accentLight2.position.set(6, 4, -4);
+      scene.add(accentLight2);
+
+      // 建立所有場景內容
+      buildLabEnvironment();
+      buildRouterModel();
+      buildTestWallAndDevices();
+      buildMonitoringScreens();
+      buildCharacters();
+      buildElectromagneticVisuals();
+
+      // 選取高亮框
+      highlightBox = new THREE.BoxHelper(new THREE.Object3D(), 0x38bdf8);
+      highlightBox.visible = false;
+      scene.add(highlightBox);
+
+      window.addEventListener('resize', onWindowResize);
+      setupRaycaster();
+    }
+
+    // =========================================================================
+    // 4. 程式化紋理工具
+    // =========================================================================
+    function createFloorTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0b1324';
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i <= 512; i += 64) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+      for (let x = 0; x <= 512; x += 64) {
+        for (let y = 0; y <= 512; y += 64) {
+          ctx.fillRect(x - 2, y - 2, 4, 4);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 8);
+      return tex;
+    }
+
+    function createPCBTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#064e3b';
+      ctx.fillRect(0, 0, 512, 512);
+      // 金色銅箔走線
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 48; i++) {
+        const x1 = Math.random() * 512;
+        const y1 = Math.random() * 512;
+        const x2 = x1 + (Math.random() - 0.5) * 180;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y1);
+        ctx.lineTo(x2, y1 + (Math.random() - 0.5) * 140);
+        ctx.stroke();
+      }
+      // 焊點
+      ctx.fillStyle = '#fbbf24';
+      for (let i = 0; i < 90; i++) {
+        ctx.beginPath();
+        ctx.arc(Math.random() * 512, Math.random() * 512, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createWoodTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.5)';
+      for (let i = 0; i < 40; i++) {
+        ctx.fillRect(0, i * 6.5, 256, 2.5);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createConcreteTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 1200; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.12)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    // =========================================================================
+    // 5. 建立實驗室場域、全像展台與機櫃
+    // =========================================================================
+    function buildLabEnvironment() {
+      // 反光科技地板
+      const floorGeo = new THREE.PlaneGeometry(34, 34);
+      const floorMat = new THREE.MeshStandardMaterial({
+        map: createFloorTexture(),
+        roughness: 0.35,
+        metalness: 0.4
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      // 中央圓形發光全像展示台
+      const stageGroup = new THREE.Group();
+      const baseCyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.8, 3.1, 0.35, 48),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 })
+      );
+      baseCyl.position.y = 0.175;
+      baseCyl.receiveShadow = true;
+      stageGroup.add(baseCyl);
+
+      const topCyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.4, 2.5, 0.12, 48),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.2 })
+      );
+      topCyl.position.y = 0.41;
+      stageGroup.add(topCyl);
+
+      // 發光全像光環
+      [2.55, 2.1, 1.5].forEach((r, idx) => {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(r, 0.025, 12, 64),
+          new THREE.MeshBasicMaterial({ color: idx === 1 ? 0xa855f7 : 0x38bdf8, transparent: true, opacity: 0.85 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.48 + idx * 0.02;
+        stageGroup.add(ring);
+        holoRings.push(ring);
+      });
+      scene.add(stageGroup);
+
+      // 背景伺服器機櫃與光纖數據機 ONT
+      const rackGroup = new THREE.Group();
+      rackGroup.position.set(4.8, 0, -5.8);
+      const rackBody = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 4.2, 1.4),
+        new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.7, roughness: 0.35 })
+      );
+      rackBody.position.y = 2.1;
+      rackBody.castShadow = true;
+      rackGroup.add(rackBody);
+
+      // 伺服器機架橫條與閃爍 LED
+      for (let i = 0; i < 8; i++) {
+        const slot = new THREE.Mesh(
+          new THREE.BoxGeometry(1.75, 0.32, 0.08),
+          new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.6, roughness: 0.4 })
+        );
+        slot.position.set(0, 0.7 + i * 0.44, 0.7);
+        rackGroup.add(slot);
+
+        for (let j = 0; j < 4; j++) {
+          const led = new THREE.Mesh(
+            new THREE.SphereGeometry(0.035, 8, 8),
+            new THREE.MeshBasicMaterial({ color: j % 2 === 0 ? 0x10b981 : 0x38bdf8 })
+          );
+          led.position.set(-0.65 + j * 0.18, 0.7 + i * 0.44, 0.76);
+          rackGroup.add(led);
+          serverLeds.push(led);
+        }
+      }
+      scene.add(rackGroup);
+
+      // 發光光纖網路線（從機櫃 ONT 連至路由器 WAN）
+      const fiberCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(4.2, 1.2, -5.1),
+        new THREE.Vector3(3.2, 0.15, -3.5),
+        new THREE.Vector3(1.2, 0.15, -2.4),
+        new THREE.Vector3(0, 1.2, -1.2)
+      ]);
+      const fiberGeo = new THREE.TubeGeometry(fiberCurve, 40, 0.045, 8, false);
+      const fiberMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.7,
+        roughness: 0.3
+      });
+      const fiberMesh = new THREE.Mesh(fiberGeo, fiberMat);
+      scene.add(fiberMesh);
+
+      // 光纖內流動封包球
+      for (let i = 0; i < 6; i++) {
+        const pkt = new THREE.Mesh(
+          new THREE.SphereGeometry(0.09, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        scene.add(pkt);
+        fiberPackets.push({ mesh: pkt, curve: fiberCurve, t: i / 6 });
+      }
+    }
+
+    // =========================================================================
+    // 6. 建立中央主角：Wi-Fi 7 多天線路由器 9 大立體拆解模型
+    // =========================================================================
+    function buildRouterModel() {
+      const routerRoot = new THREE.Group();
+      routerRoot.position.set(0, 1.35, 0);
+      scene.add(routerRoot);
+
+      function registerPart(id, group) {
+        group.userData = { type: 'part', id };
+        partGroups[id] = group;
+        routerRoot.add(group);
+        interactiveObjects.push(group);
+      }
+
+      // 1. 底部金屬防滑底座
+      const baseGrp = new THREE.Group();
+      const baseMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 0.14, 1.9),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.35 })
+      );
+      baseMesh.position.y = -0.35;
+      baseMesh.castShadow = true;
+      baseGrp.add(baseMesh);
+      registerPart('bottomBase', baseGrp);
+
+      // 2. 核心 PCB 主機板
+      const pcbGrp = new THREE.Group();
+      const pcbMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.35, 0.07, 1.75),
+        new THREE.MeshStandardMaterial({ map: createPCBTexture(), roughness: 0.4, metalness: 0.35 })
+      );
+      pcbMesh.castShadow = true;
+      pcbGrp.add(pcbMesh);
+      // 貼片電容與金屬屏蔽罩
+      for (let i = 0; i < 6; i++) {
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.06, 0.06, 0.14, 12),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.2 })
+        );
+        cap.position.set(-0.95 + i * 0.18, 0.1, 0.65);
+        pcbGrp.add(cap);
+      }
+      registerPart('pcbBoard', pcbGrp);
+
+      // 3. 多核心 SoC 網路處理器晶片
+      const socGrp = new THREE.Group();
+      const socBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.58, 0.09, 0.58),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.25 })
+      );
+      socBase.position.y = 0.08;
+      socGrp.add(socBase);
+      const socDie = new THREE.Mesh(
+        new THREE.BoxGeometry(0.38, 0.04, 0.38),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.6, metalness: 0.9, roughness: 0.1 })
+      );
+      socDie.position.y = 0.13;
+      socGrp.add(socDie);
+      socPulseRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.38, 32),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
+      );
+      socPulseRing.rotation.x = -Math.PI / 2;
+      socPulseRing.position.y = 0.15;
+      socGrp.add(socPulseRing);
+      registerPart('socChip', socGrp);
+
+      // 4. RF 射頻前端與 PA/LNA 訊號放大晶片組
+      const rfGrp = new THREE.Group();
+      const rfPositions = [
+        [-0.75, 0.08, -0.45], [-0.75, 0.08, 0.15],
+        [0.75, 0.08, -0.45], [0.75, 0.08, 0.15]
+      ];
+      rfPositions.forEach(([x, y, z]) => {
+        const chip = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.08, 0.32),
+          new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.2 })
+        );
+        chip.position.set(x, y, z);
+        rfGrp.add(chip);
+        const accent = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.02, 0.18),
+          new THREE.MeshBasicMaterial({ color: 0xa855f7 })
+        );
+        accent.position.set(x, y + 0.045, z);
+        rfGrp.add(accent);
+      });
+      registerPart('rfFrontend', rfGrp);
+
+      // 5. 鋁合金散熱鰭片與動態旋轉風扇
+      const heatGrp = new THREE.Group();
+      for (let i = -5; i <= 5; i++) {
+        const fin = new THREE.Mesh(
+          new THREE.BoxGeometry(0.04, 0.22, 1.35),
+          new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.2 })
+        );
+        fin.position.set(i * 0.16, 0.32, 0);
+        heatGrp.add(fin);
+      }
+      // 中央風扇外框與旋轉葉片
+      const fanHousing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.42, 0.04, 10, 28),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.3 })
+      );
+      fanHousing.rotation.x = Math.PI / 2;
+      fanHousing.position.y = 0.45;
+      heatGrp.add(fanHousing);
+
+      fanBladeGroup = new THREE.Group();
+      fanBladeGroup.position.y = 0.45;
+      const hub = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 0.08, 16),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8, roughness: 0.2 })
+      );
+      fanBladeGroup.add(hub);
+      for (let b = 0; b < 7; b++) {
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.32, 0.02, 0.09),
+          new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7, roughness: 0.25 })
+        );
+        const angle = (b / 7) * Math.PI * 2;
+        blade.position.set(Math.cos(angle) * 0.2, 0, Math.sin(angle) * 0.2);
+        blade.rotation.y = -angle;
+        blade.rotation.x = 0.35;
+        fanBladeGroup.add(blade);
+      }
+      heatGrp.add(fanBladeGroup);
+      registerPart('heatsinkFan', heatGrp);
+
+      // 6. LED 狀態指示燈條與導光模組
+      const ledGrp = new THREE.Group();
+      const ledBar = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.08, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.3 })
+      );
+      ledBar.position.set(0, 0.22, 0.92);
+      ledGrp.add(ledBar);
+      const ledColors = [0x10b981, 0x38bdf8, 0xf59e0b, 0x06b6d4, 0xa855f7];
+      ledColors.forEach((col, i) => {
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.035, 10, 10),
+          new THREE.MeshBasicMaterial({ color: col })
+        );
+        dot.position.set(-0.48 + i * 0.24, 0.22, 0.99);
+        ledGrp.add(dot);
+        ledDots.push(dot);
+      });
+      registerPart('ledModule', ledGrp);
+
+      // 7. 後端 I/O 連接埠模組
+      const ioGrp = new THREE.Group();
+      const ioBackplate = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 0.28, 0.18),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 })
+      );
+      ioBackplate.position.set(0, 0.05, -0.95);
+      ioGrp.add(ioBackplate);
+      // WAN + 4x LAN
+      for (let p = 0; p < 5; p++) {
+        const port = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.18, 0.12),
+          new THREE.MeshStandardMaterial({ color: p === 0 ? 0x0284c7 : 0xf59e0b, metalness: 0.5, roughness: 0.4 })
+        );
+        port.position.set(-0.75 + p * 0.34, 0.05, -1.02);
+        ioGrp.add(port);
+      }
+      registerPart('ioPorts', ioGrp);
+
+      // 8. 8 支外置高增益 MIMO 天線陣列
+      const antGrp = new THREE.Group();
+      const antCoords = [
+        [-1.35, -0.65, -0.25], [-1.35, 0.0, -0.25], [-1.35, 0.65, -0.25],
+        [1.35, -0.65, 0.25], [1.35, 0.0, 0.25], [1.35, 0.65, 0.25],
+        [-0.55, -1.05, 0], [0.55, -1.05, 0]
+      ];
+      antCoords.forEach(([x, z, tiltZ]) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(x, 0.1, z);
+        const stick = new THREE.Mesh(
+          new THREE.BoxGeometry(0.1, 1.55, 0.16),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.25 })
+        );
+        stick.position.y = 0.75;
+        stick.castShadow = true;
+        pivot.add(stick);
+
+        const tip = new THREE.Mesh(
+          new THREE.BoxGeometry(0.11, 0.12, 0.17),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        tip.position.y = 1.48;
+        pivot.add(tip);
+
+        pivot.userData = { baseTiltZ: tiltZ, baseX: x, baseZ: z };
+        pivot.rotation.z = tiltZ;
+        antGrp.add(pivot);
+        antennaPivots.push(pivot);
+      });
+      registerPart('antennas', antGrp);
+
+      // 9. 上蓋外殼（幾何散熱格柵）
+      const coverGrp = new THREE.Group();
+      const coverMain = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.24, 2.0),
+        new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.65, roughness: 0.28 })
+      );
+      coverMain.position.y = 0.66;
+      coverMain.castShadow = true;
+      coverGrp.add(coverMain);
+      // 上蓋科技發光導流條
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.03, 0.08),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      trim.position.set(0, 0.79, 0.55);
+      coverGrp.add(trim);
+      registerPart('topCover', coverGrp);
+    }
+
+    // =========================================================================
+    // 7. 建立穿牆實測模擬牆、掃地機器人與牆後工作站
+    // =========================================================================
+    function buildTestWallAndDevices() {
+      // 穿牆模擬牆
+      const wallGeo = new THREE.BoxGeometry(0.32, 3.4, 5.2);
+      const wallMat = new THREE.MeshStandardMaterial({
+        map: createWoodTexture(),
+        transparent: true,
+        opacity: 0.78,
+        roughness: 0.6
+      });
+      testWallMesh = new THREE.Mesh(wallGeo, wallMat);
+      testWallMesh.position.set(-4.0, 1.7, -1.2);
+      testWallMesh.castShadow = true;
+      testWallMesh.receiveShadow = true;
+      scene.add(testWallMesh);
+
+      // 鋼筋網（切換水泥牆時顯示）
+      testWallRebarGroup = new THREE.Group();
+      testWallRebarGroup.position.copy(testWallMesh.position);
+      const rebarMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.9, roughness: 0.3 });
+      for (let i = -2; i <= 2; i++) {
+        const barV = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.2, 8), rebarMat);
+        barV.position.set(0, 0, i * 1.0);
+        testWallRebarGroup.add(barV);
+      }
+      testWallRebarGroup.visible = false;
+      scene.add(testWallRebarGroup);
+
+      // 牆後工作桌與筆電
+      const deskGroup = new THREE.Group();
+      deskGroup.position.set(-6.5, 0, -0.8);
+      const deskTop = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.1, 3.0),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.3 })
+      );
+      deskTop.position.y = 1.15;
+      deskTop.castShadow = true;
+      deskGroup.add(deskTop);
+      [[-0.8, -1.3], [0.8, -1.3], [-0.8, 1.3], [0.8, 1.3]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 1.15, 0.08),
+          new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8 })
+        );
+        leg.position.set(lx, 0.575, lz);
+        deskGroup.add(leg);
+      });
+      // 筆電
+      const laptopBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.04, 0.78),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.2 })
+      );
+      laptopBase.position.set(0, 1.22, 0.2);
+      deskGroup.add(laptopBase);
+      const laptopScreen = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.48, 0.78),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.65 })
+      );
+      laptopScreen.position.set(-0.26, 1.46, 0.2);
+      laptopScreen.rotation.z = 0.2;
+      deskGroup.add(laptopScreen);
+      scene.add(deskGroup);
+
+      // 移動中的智慧掃地機器人
+      robotGroup = new THREE.Group();
+      const robotBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.52, 0.54, 0.18, 32),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.4, roughness: 0.25 })
+      );
+      robotBody.position.y = 0.1;
+      robotBody.castShadow = true;
+      robotGroup.add(robotBody);
+      robotRadar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.14, 0.09, 16),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x06b6d4, emissiveIntensity: 0.5 })
+      );
+      robotRadar.position.y = 0.22;
+      robotGroup.add(robotRadar);
+      robotGroup.position.set(2.5, 0, 4.2);
+      scene.add(robotGroup);
+    }
+
+    // =========================================================================
+    // 8. 建立 4 座大型 3D 實體監控顯示螢幕（動態 CanvasTexture）
+    // =========================================================================
+    function buildMonitoringScreens() {
+      const screenConfigs = [
+        { title: 'RF 頻譜分析儀', x: -5.4, y: 3.1, z: -7.0, rotY: 0.22, type: 'spectrum' },
+        { title: '即時吞吐量與延遲', x: -1.8, y: 3.1, z: -7.5, rotY: 0.06, type: 'throughput' },
+        { title: '封包與 WPA3 加密', x: 1.8, y: 3.1, z: -7.5, rotY: -0.06, type: 'packet' },
+        { title: '硬體健康與散熱監控', x: 5.4, y: 3.1, z: -7.0, rotY: -0.22, type: 'health' }
+      ];
+
+      screenConfigs.forEach(cfg => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 320;
+        const ctx = canvas.getContext('2d');
+        const tex = new THREE.CanvasTexture(canvas);
+
+        const group = new THREE.Group();
+        group.position.set(cfg.x, cfg.y, cfg.z);
+        group.rotation.y = cfg.rotY;
+
+        // 外框
+        const frame = new THREE.Mesh(
+          new THREE.BoxGeometry(3.3, 2.15, 0.12),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.25 })
+        );
+        group.add(frame);
+
+        // 螢幕面
+        const screen = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.12, 1.96),
+          new THREE.MeshBasicMaterial({ map: tex })
+        );
+        screen.position.z = 0.07;
+        group.add(screen);
+
+        // 支撐立柱
+        const stand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.12, 2.1, 12),
+          new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8 })
+        );
+        stand.position.y = -2.05;
+        group.add(stand);
+
+        scene.add(group);
+        screenCanvases.push({ canvas, ctx, tex, type: cfg.type, title: cfg.title });
+      });
+    }
+
+    function updateMonitoringScreens(t) {
+      const bandCfg = BAND_CONFIG[AppState.band];
+      screenCanvases.forEach(sc => {
+        const { ctx, canvas, type, title, tex } = sc;
+        ctx.fillStyle = '#071122';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 標題列
+        ctx.fillStyle = '#0f2544';
+        ctx.fillRect(0, 0, canvas.width, 42);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
+        ctx.fillText(title, 16, 28);
+        ctx.fillStyle = bandCfg.hex;
+        ctx.font = 'bold 16px "JetBrains Mono", monospace';
+        ctx.fillText(bandCfg.name, 425, 27);
+
+        if (type === 'spectrum') {
+          // 頻譜波形
+          ctx.strokeStyle = bandCfg.hex;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          for (let x = 20; x < 490; x += 6) {
+            const norm = (x - 255) / 110;
+            const bell = Math.exp(-norm * norm * 2.2);
+            const noise = Math.sin(x * 0.12 + t * 5) * 14 + Math.cos(x * 0.25 - t * 3) * 8;
+            const y = 250 - bell * 145 - noise;
+            if (x === 20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '15px "JetBrains Mono", monospace';
+          ctx.fillText(`頻道寬度: ${bandCfg.channelWidth}   調變: 4096-QAM`, 20, 295);
+        } else if (type === 'throughput') {
+          // 速率與延遲
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 46px "JetBrains Mono", monospace';
+          ctx.fillText(`${Math.round(AppState.metrics.speedMbps)} Mbps`, 24, 118);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '20px "JetBrains Mono", monospace';
+          ctx.fillText(`延遲: ${AppState.metrics.latencyMs.toFixed(1)} ms`, 24, 165);
+          ctx.fillStyle = AppState.metrics.rssiDbm < -68 ? '#f43f5e' : '#10b981';
+          ctx.fillText(`牆後訊號: ${AppState.metrics.rssiDbm} dBm`, 24, 200);
+          // 迷你折線圖
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let i = 0; i < 40; i++) {
+            const px = 24 + i * 11.5;
+            const py = 275 - Math.sin(t * 3 + i * 0.4) * 18 - 20;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        } else if (type === 'packet') {
+          // 封包與 WPA3
+          ctx.fillStyle = '#10b981';
+          ctx.font = 'bold 20px "JetBrains Mono", monospace';
+          ctx.fillText('🛡️ WPA3-SAE 加密保護中 (AES-256)', 20, 86);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '15px "JetBrains Mono", monospace';
+          const seq = Math.floor(t * 25) % 9999;
+          ctx.fillText(`PKT #${seq} | SRC: 192.168.1.1 -> DST: 192.168.1.104`, 20, 130);
+          ctx.fillText(`OFDMA 子載波分配 (Resource Units):`, 20, 170);
+          const colors = ['#f59e0b', '#06b6d4', '#a855f7', '#10b981'];
+          for (let i = 0; i < 12; i++) {
+            ctx.fillStyle = colors[(i + Math.floor(t * 2)) % 4];
+            ctx.fillRect(20 + i * 39, 190, 33, 52);
+          }
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(`Beamforming: ${AppState.beamforming ? 'ACTIVE' : 'OFF'} | OFDMA: ${AppState.ofdma ? 'ON' : 'OFF'}`, 20, 285);
+        } else if (type === 'health') {
+          // 硬體健康
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '22px "JetBrains Mono", monospace';
+          ctx.fillText(`SoC 溫度: ${AppState.metrics.socTemp.toFixed(1)} °C`, 24, 98);
+          ctx.fillText(`CPU 負載: ${Math.round(AppState.metrics.cpuLoad)} %`, 24, 148);
+          ctx.fillText(`散熱風扇: ${Math.round(AppState.metrics.fanRpm)} RPM`, 24, 198);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText(`已連線終端: ${AppState.metrics.clients} 台裝置`, 24, 248);
+          // 溫度條
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(24, 270, 460, 18);
+          ctx.fillStyle = AppState.metrics.socTemp > 60 ? '#f59e0b' : '#10b981';
+          ctx.fillRect(24, 270, Math.min(460, AppState.metrics.socTemp * 5.2), 18);
+        }
+        tex.needsUpdate = true;
+      });
+    }
+
+    // =========================================================================
+    // 9. 建立 4 位可互動的 3D 教學角色
+    // =========================================================================
+    function buildCharacters() {
+      CHARACTERS_DATA.forEach(c => {
+        const grp = new THREE.Group();
+        grp.position.set(c.pos.x, c.pos.y, c.pos.z);
+        grp.rotation.y = c.rotY;
+        grp.userData = { type: 'character', id: c.id };
+
+        // 腳底互動光環
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.5, 0.62, 32),
+          new THREE.MeshBasicMaterial({ color: c.color, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.03;
+        grp.add(ring);
+
+        // 雙腳
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+        [-0.14, 0.14].forEach(lx => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.85, 12), legMat);
+          leg.position.set(lx, 0.425, 0);
+          leg.castShadow = true;
+          grp.add(leg);
+        });
+
+        // 軀幹（服裝）
+        const torso = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.28, 0.82, 16),
+          new THREE.MeshStandardMaterial({ color: c.suitColor, roughness: 0.5 })
+        );
+        torso.position.y = 1.24;
+        torso.castShadow = true;
+        grp.add(torso);
+
+        // 頭部
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 20, 20),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 })
+        );
+        head.position.y = 1.85;
+        head.castShadow = true;
+        grp.add(head);
+
+        // 右手（用於揮手動畫）
+        const rightArm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.065, 0.06, 0.62, 10),
+          new THREE.MeshStandardMaterial({ color: c.suitColor, roughness: 0.5 })
+        );
+        rightArm.position.set(0.32, 1.32, 0);
+        rightArm.rotation.z = -0.35;
+        grp.add(rightArm);
+
+        // 左手
+        const leftArm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.065, 0.06, 0.62, 10),
+          new THREE.MeshStandardMaterial({ color: c.suitColor, roughness: 0.5 })
+        );
+        leftArm.position.set(-0.32, 1.26, 0);
+        leftArm.rotation.z = 0.25;
+        grp.add(leftArm);
+
+        scene.add(grp);
+        interactiveObjects.push(grp);
+        characterModels.push({ group: grp, rightArm, data: c, phase: Math.random() * Math.PI * 2 });
+      });
+    }
+
+    // =========================================================================
+    // 10. 建立 3D 電磁波、波束成形與 OFDMA 封包流
+    // =========================================================================
+    function buildElectromagneticVisuals() {
+      // 3D 電磁波擴散環
+      for (let i = 0; i < 4; i++) {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.0, 0.035, 10, 48),
+          new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.6 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(0, 1.9, 0);
+        scene.add(ring);
+        waveRings.push({ mesh: ring, phase: i / 4 });
+      }
+
+      // 波束成形圓錐（指向掃地機器人與牆後筆電）
+      const beamGeo = new THREE.ConeGeometry(0.65, 1, 20, 1, true);
+      beamGeo.translate(0, -0.5, 0);
+      beamGeo.rotateX(Math.PI / 2);
+
+      beamToRobot = new THREE.Mesh(
+        beamGeo,
+        new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+      );
+      scene.add(beamToRobot);
+
+      beamToLaptop = new THREE.Mesh(
+        beamGeo.clone(),
+        new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false })
+      );
+      scene.add(beamToLaptop);
+
+      // OFDMA 多彩封包球
+      const pktColors = [0xf59e0b, 0x06b6d4, 0xa855f7, 0x10b981];
+      for (let i = 0; i < 12; i++) {
+        const pkt = new THREE.Mesh(
+          new THREE.SphereGeometry(0.08, 10, 10),
+          new THREE.MeshBasicMaterial({ color: pktColors[i % pktColors.length] })
+        );
+        scene.add(pkt);
+        ofdmaPackets.push({
+          mesh: pkt,
+          targetType: i % 2 === 0 ? 'robot' : 'laptop',
+          t: (i / 12)
+        });
+      }
+    }
+
+    // =========================================================================
+    // 11. 拆解控制、頻段與穿牆狀態更新
+    // =========================================================================
+    function applyExplode(val) {
+      AppState.explode = val;
+      ROUTER_PARTS_DATA.forEach(p => {
+        const grp = partGroups[p.id];
+        if (!grp) return;
+        grp.position.set(
+          p.explodeOffset.x * val,
+          p.explodeOffset.y * val,
+          p.explodeOffset.z * val
+        );
+      });
+      // 天線向外展開
+      antennaPivots.forEach(pivot => {
+        const { baseTiltZ, baseX, baseZ } = pivot.userData;
+        pivot.position.x = baseX * (1 + val * 0.45);
+        pivot.position.z = baseZ * (1 + val * 0.45);
+        pivot.rotation.z = baseTiltZ * (1 + val * 1.4);
+      });
+      document.getElementById('explode-percent').textContent = `${Math.round(val * 100)}%`;
+      document.getElementById('explode-slider').value = Math.round(val * 100);
+    }
+
+    function animateExplodeTo(targetVal) {
+      AudioMgr.playServo(targetVal);
+      gsap.to(AppState, {
+        explode: targetVal,
+        duration: 1.1,
+        ease: 'power3.inOut',
+        onUpdate: () => applyExplode(AppState.explode)
+      });
+    }
+
+    function updatePhysicsMetrics() {
+      const cfg = BAND_CONFIG[AppState.band];
+      const loss = cfg.wallLoss[AppState.wall];
+      const rssi = cfg.baseRssi + loss;
+      const speedFactor = Math.max(0.18, 1 + loss / 35);
+      AppState.metrics.speedMbps = cfg.baseSpeed * speedFactor;
+      AppState.metrics.latencyMs = cfg.baseLatency + Math.abs(loss) * 0.35;
+      AppState.metrics.rssiDbm = rssi;
+      AppState.metrics.socTemp = 48 + (AppState.metrics.speedMbps / 5000) * 16;
+      AppState.metrics.cpuLoad = 28 + (AppState.metrics.speedMbps / 5000) * 45;
+      AppState.metrics.fanRpm = 1800 + (AppState.metrics.socTemp - 45) * 95;
+
+      // 更新 HUD
+      const badge = document.getElementById('hud-band-badge');
+      badge.textContent = cfg.name;
+      badge.style.color = cfg.hex;
+      document.getElementById('hud-speed').textContent = `${Math.round(AppState.metrics.speedMbps).toLocaleString()} Mbps`;
+      document.getElementById('hud-rssi').textContent = `牆後 ${rssi} dBm`;
+      document.getElementById('wall-loss-text').textContent = `${loss} dB`;
+      document.getElementById('wall-rssi-text').textContent = `${rssi} dBm`;
+      document.getElementById('band-desc').textContent = cfg.desc;
+
+      // 更新電磁波與波束顏色
+      waveRings.forEach(w => w.mesh.material.color.setHex(cfg.color));
+      if (beamToRobot) beamToRobot.material.color.setHex(cfg.color);
+      if (beamToLaptop) beamToLaptop.material.color.setHex(cfg.color);
+
+      // 更新模擬牆材質
+      if (testWallMesh) {
+        if (AppState.wall === 'none') {
+          testWallMesh.visible = false;
+          testWallRebarGroup.visible = false;
+        } else if (AppState.wall === 'wood') {
+          testWallMesh.visible = true;
+          testWallRebarGroup.visible = false;
+          testWallMesh.material.map = createWoodTexture();
+          testWallMesh.material.opacity = 0.72;
+          testWallMesh.material.needsUpdate = true;
+        } else {
+          testWallMesh.visible = true;
+          testWallRebarGroup.visible = true;
+          testWallMesh.material.map = createConcreteTexture();
+          testWallMesh.material.opacity = 0.85;
+          testWallMesh.material.needsUpdate = true;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 12. 鏡頭平滑移動與 Raycaster 點擊互動（防拖曳誤觸）
+    // =========================================================================
+    function moveCameraTo(pos, target) {
+      gsap.to(camera.position, { x: pos.x, y: pos.y, z: pos.z, duration: 1.0, ease: 'power2.inOut' });
+      gsap.to(controls.target, { x: target.x, y: target.y, z: target.z, duration: 1.0, ease: 'power2.inOut' });
+    }
+
+    function setupRaycaster() {
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downPos = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener('pointerdown', e => {
+        downPos = { x: e.clientX, y: e.clientY };
+        AudioMgr.init();
+      });
+
+      renderer.domElement.addEventListener('pointerup', e => {
+        const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+        if (dist > 6) return; // 判定為拖曳而非點擊
+
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(interactiveObjects, true);
+        if (hits.length > 0) {
+          let obj = hits[0].object;
+          while (obj && !obj.userData.type && obj.parent) obj = obj.parent;
+          if (obj && obj.userData.type === 'part') {
+            selectPart(obj.userData.id);
+          } else if (obj && obj.userData.type === 'character') {
+            selectCharacter(obj.userData.id);
+          }
+        }
+      });
+    }
+
+    function selectPart(partId) {
+      const data = ROUTER_PARTS_DATA.find(p => p.id === partId);
+      const grp = partGroups[partId];
+      if (!data || !grp) return;
+
+      AudioMgr.playClick();
+      if (AppState.explode < 0.35) animateExplodeTo(0.85);
+
+      const worldPos = new THREE.Vector3();
+      grp.getWorldPosition(worldPos);
+      moveCameraTo(
+        { x: worldPos.x + 2.8, y: worldPos.y + 1.8, z: worldPos.z + 3.2 },
+        { x: worldPos.x, y: worldPos.y, z: worldPos.z }
+      );
+
+      highlightBox.setFromObject(grp);
+      highlightBox.visible = true;
+
+      showInfoCard({
+        badge: data.badge,
+        title: data.name,
+        desc: data.desc,
+        specs: data.specs,
+        speakText: `${data.name}。${data.desc}`
+      });
+    }
+
+    function selectCharacter(charId) {
+      const data = CHARACTERS_DATA.find(c => c.id === charId);
+      if (!data) return;
+
+      AudioMgr.playClick();
+      highlightBox.visible = false;
+      moveCameraTo(
+        { x: data.pos.x + 2.4, y: 2.4, z: data.pos.z + 3.2 },
+        { x: data.pos.x, y: 1.4, z: data.pos.z }
+      );
+
+      showInfoCard({
+        badge: data.role,
+        title: data.name,
+        desc: data.desc,
+        specs: null,
+        speakText: `你好，我是${data.role}${data.name}。${data.desc}`,
+        actionLabel: data.actionLabel,
+        actionType: data.actionType
+      });
+    }
+
+    function showInfoCard({ badge, title, desc, specs, speakText, actionLabel, actionType }) {
+      const card = document.getElementById('info-card');
+      document.getElementById('info-badge').textContent = badge;
+      document.getElementById('info-title').textContent = title;
+      document.getElementById('info-desc').textContent = desc;
+      const specEl = document.getElementById('info-specs');
+      if (specs) {
+        specEl.textContent = specs;
+        specEl.classList.remove('hidden');
+      } else {
+        specEl.classList.add('hidden');
+      }
+
+      const btnSpeak = document.getElementById('btn-info-speak');
+      btnSpeak.onclick = () => SpeechMgr.speak(speakText);
+
+      const btnAction = document.getElementById('btn-info-action');
+      if (actionLabel) {
+        btnAction.textContent = actionLabel;
+        btnAction.classList.remove('hidden');
+        btnAction.onclick = () => handleCharacterAction(actionType);
+      } else {
+        btnAction.classList.add('hidden');
+      }
+
+      card.classList.remove('translate-y-6', 'opacity-0', 'pointer-events-none');
+      SpeechMgr.speak(speakText);
+    }
+
+    function handleCharacterAction(type) {
+      AudioMgr.playSuccess();
+      if (type === 'explodeDemo') {
+        moveCameraTo(CAMERA_VIEWS.exploded.pos, CAMERA_VIEWS.exploded.target);
+        animateExplodeTo(1.0);
+      } else if (type === 'wallDemo') {
+        AppState.band = '6G';
+        AppState.wall = 'concrete';
+        syncPhysicsButtons();
+        updatePhysicsMetrics();
+        moveCameraTo(CAMERA_VIEWS.wall.pos, CAMERA_VIEWS.wall.target);
+      } else if (type === 'screensDemo') {
+        moveCameraTo(CAMERA_VIEWS.screens.pos, CAMERA_VIEWS.screens.target);
+      } else if (type === 'beamDemo') {
+        AppState.beamforming = true;
+        document.getElementById('chk-beamforming').checked = true;
+        moveCameraTo(CAMERA_VIEWS.overview.pos, CAMERA_VIEWS.overview.target);
+      }
+    }
+
+    // =========================================================================
+    // 13. 3D 懸浮標籤投影更新
+    // =========================================================================
+    const floatingLabels = [];
+    function initFloatingLabels() {
+      const layer = document.getElementById('labels-layer');
+      CHARACTERS_DATA.forEach(c => {
+        const el = document.createElement('div');
+        el.className = 'floating-label glass-panel px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1.5';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${c.color}"></span><span>${c.name}</span><span class="opacity-65 font-normal hidden sm:inline">· ${c.role}</span>`;
+        el.onclick = () => selectCharacter(c.id);
+        layer.appendChild(el);
+        floatingLabels.push({ el, getPos: () => new THREE.Vector3(c.pos.x, 2.35, c.pos.z) });
+      });
+
+      // 掃地機器人即時訊號標籤
+      const robotEl = document.createElement('div');
+      robotEl.id = 'robot-label';
+      robotEl.className = 'floating-label glass-panel px-2 py-0.5 rounded-lg text-[10px] font-mono-tech text-cyan-300';
+      robotEl.textContent = '🤖 掃地機器人 -46 dBm';
+      layer.appendChild(robotEl);
+      floatingLabels.push({
+        el: robotEl,
+        getPos: () => new THREE.Vector3(robotGroup.position.x, 0.75, robotGroup.position.z)
+      });
+    }
+
+    function updateFloatingLabels() {
+      const layer = document.getElementById('labels-layer');
+      layer.style.display = AppState.labelsEnabled ? 'block' : 'none';
+      if (!AppState.labelsEnabled) return;
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      floatingLabels.forEach(item => {
+        const v = item.getPos().project(camera);
+        if (v.z > 1) {
+          item.el.style.opacity = '0';
+          return;
+        }
+        item.el.style.opacity = '1';
+        item.el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        item.el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      });
+    }
+
+    // =========================================================================
+    // 14. 主動畫迴圈
+    // =========================================================================
+    let lastScreenUpdate = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = 0.016;
+      AppState.simTime += dt;
+      const t = AppState.simTime;
+
+      controls.autoRotate = AppState.autoRotate;
+      controls.autoRotateSpeed = 0.8;
+      controls.update();
+
+      // 展台全像光環旋轉
+      holoRings.forEach((r, idx) => {
+        r.rotation.z = t * (idx % 2 === 0 ? 0.35 : -0.45);
+      });
+
+      // 散熱風扇高速旋轉（轉速隨模擬 RPM 變化）
+      if (fanBladeGroup) {
+        fanBladeGroup.rotation.y += (AppState.metrics.fanRpm / 12000);
+      }
+
+      // SoC 運算熱光脈動
+      if (socPulseRing) {
+        const s = 1 + Math.sin(t * 4) * 0.12;
+        socPulseRing.scale.set(s, s, 1);
+      }
+
+      // LED 燈號閃爍
+      ledDots.forEach((dot, i) => {
+        dot.visible = Math.sin(t * (5 + i * 2.5)) > -0.35;
+      });
+      serverLeds.forEach((led, i) => {
+        if (i % 3 === 0) led.visible = Math.sin(t * 8 + i) > 0;
+      });
+
+      // 掃地機器人巡航移動
+      if (robotGroup) {
+        AppState.robotAngle += dt * 0.35;
+        robotGroup.position.x = Math.cos(AppState.robotAngle) * 3.8 + 0.8;
+        robotGroup.position.z = Math.sin(AppState.robotAngle) * 2.4 + 3.2;
+        robotRadar.rotation.y += 0.12;
+        const dist = robotGroup.position.distanceTo(new THREE.Vector3(0, 0, 0));
+        const rssi = Math.round(-36 - dist * 3.2);
+        const rLabel = document.getElementById('robot-label');
+        if (rLabel) rLabel.textContent = `🤖 掃地機器人 ${rssi} dBm`;
+      }
+
+      // 電磁波擴散波紋
+      const bandCfg = BAND_CONFIG[AppState.band];
+      waveRings.forEach(w => {
+        w.mesh.visible = AppState.waves;
+        if (!AppState.waves) return;
+        w.phase = (w.phase + dt * 0.28 * bandCfg.waveSpeed) % 1;
+        const scale = 0.6 + w.phase * 7.5;
+        w.mesh.scale.set(scale, scale, 1);
+        w.mesh.material.opacity = (1 - w.phase) * 0.65;
+      });
+
+      // 波束成形（指向掃地機器人與牆後筆電）
+      const routerOrigin = new THREE.Vector3(0, 2.0, 0);
+      if (beamToRobot) {
+        beamToRobot.visible = AppState.beamforming;
+        if (AppState.beamforming && robotGroup) {
+          const target = new THREE.Vector3(robotGroup.position.x, 0.35, robotGroup.position.z);
+          const dist = routerOrigin.distanceTo(target);
+          beamToRobot.position.copy(routerOrigin);
+          beamToRobot.scale.set(1, 1, dist);
+          beamToRobot.lookAt(target);
+        }
+      }
+      if (beamToLaptop) {
+        beamToLaptop.visible = AppState.beamforming;
+        if (AppState.beamforming) {
+          const laptopTarget = new THREE.Vector3(-6.5, 1.45, -0.6);
+          const dist = routerOrigin.distanceTo(laptopTarget);
+          beamToLaptop.position.copy(routerOrigin);
+          beamToLaptop.scale.set(1, 1, dist);
+          beamToLaptop.lookAt(laptopTarget);
+        }
+      }
+
+      // 光纖封包流動
+      fiberPackets.forEach(p => {
+        p.t = (p.t + dt * 0.35) % 1;
+        p.mesh.position.copy(p.curve.getPoint(p.t));
+      });
+
+      // OFDMA 多工封包流
+      ofdmaPackets.forEach(p => {
+        p.mesh.visible = AppState.ofdma;
+        if (!AppState.ofdma) return;
+        p.t = (p.t + dt * 0.45) % 1;
+        const dest = p.targetType === 'robot'
+          ? new THREE.Vector3(robotGroup.position.x, 0.4, robotGroup.position.z)
+          : new THREE.Vector3(-6.5, 1.45, -0.6);
+        p.mesh.position.lerpVectors(routerOrigin, dest, p.t);
+        p.mesh.position.y += Math.sin(p.t * Math.PI) * 0.65;
+      });
+
+      // 4 位角色呼吸與揮手動畫
+      characterModels.forEach(cm => {
+        cm.rightArm.rotation.z = -0.35 + Math.sin(t * 2.4 + cm.phase) * 0.25;
+      });
+
+      // 定期更新 3D 實體監控螢幕（約 15 FPS 節省效能）
+      if (t - lastScreenUpdate > 0.065) {
+        updateMonitoringScreens(t);
+        lastScreenUpdate = t;
+      }
+
+      updateFloatingLabels();
+      renderer.render(scene, camera);
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('canvas-container');
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    // =========================================================================
+    // 15. UI 事件綁定與初始化
+    // =========================================================================
+    function syncPhysicsButtons() {
+      document.querySelectorAll('.band-btn').forEach(b => {
+        const active = b.dataset.band === AppState.band;
+        b.classList.toggle('border-2', active);
+        b.classList.toggle('border-cyan-400', active);
+        b.classList.toggle('bg-cyan-500/25', active);
+      });
+      document.querySelectorAll('.wall-btn').forEach(b => {
+        const active = b.dataset.wall === AppState.wall;
+        b.classList.toggle('border-2', active);
+        b.classList.toggle('border-amber-400', active);
+        b.classList.toggle('bg-amber-500/20', active);
+      });
+    }
+
+    function initUI() {
+      // 生成 9 大零件清單
+      const partsList = document.getElementById('parts-list');
+      ROUTER_PARTS_DATA.forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left px-3 py-2 rounded-xl bg-slate-900/40 hover:bg-cyan-500/20 border border-slate-700/50 hover:border-cyan-400/50 text-xs transition flex items-center justify-between cursor-pointer';
+        btn.innerHTML = `<span class="font-medium truncate">${p.name}</span><span class="text-[10px] text-cyan-400 shrink-0 ml-2">特寫 →</span>`;
+        btn.onclick = () => selectPart(p.id);
+        partsList.appendChild(btn);
+      });
+
+      // 生成 5 題知識測驗
+      const quizBox = document.getElementById('quiz-container');
+      let score = 0;
+      const answered = new Set();
+      QUIZ_DATA.forEach((q, idx) => {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-xl bg-slate-900/40 border border-slate-700/50 space-y-2';
+        card.innerHTML = `<div class="text-xs font-semibold leading-relaxed">${q.q}</div>`;
+        const optWrap = document.createElement('div');
+        optWrap.className = 'grid grid-cols-1 gap-1.5';
+        const feedback = document.createElement('div');
+        feedback.className = 'text-[11px] hidden p-2 rounded-lg';
+
+        q.options.forEach((opt, oi) => {
+          const ob = document.createElement('button');
+          ob.className = 'text-left px-2.5 py-1.5 rounded-lg bg-slate-800/60 hover:bg-cyan-500/25 border border-slate-600/50 text-xs transition cursor-pointer';
+          ob.textContent = opt;
+          ob.onclick = () => {
+            if (answered.has(idx)) return;
+            answered.add(idx);
+            if (oi === q.ans) {
+              score++;
+              AudioMgr.playSuccess();
+              ob.classList.add('bg-emerald-500/30', 'border-emerald-400');
+              feedback.className = 'text-[11px] p-2 rounded-lg bg-emerald-500/15 text-emerald-300';
+              feedback.textContent = `✅ 答對了！${q.explain}`;
+            } else {
+              AudioMgr.playError();
+              ob.classList.add('bg-rose-500/30', 'border-rose-400');
+              feedback.className = 'text-[11px] p-2 rounded-lg bg-rose-500/15 text-rose-300';
+              feedback.textContent = `❌ 正確答案是「${q.options[q.ans]}」。${q.explain}`;
+            }
+            document.getElementById('quiz-score').textContent = `得分 ${score} / ${QUIZ_DATA.length}`;
+          };
+          optWrap.appendChild(ob);
+        });
+        card.appendChild(optWrap);
+        card.appendChild(feedback);
+        quizBox.appendChild(card);
+      });
+
+      // 分頁切換
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.onclick = () => {
+          AudioMgr.playClick();
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.classList.remove('border-cyan-400', 'text-cyan-400', 'bg-cyan-500/10');
+            b.classList.add('border-transparent', 'opacity-75');
+          });
+          btn.classList.add('border-cyan-400', 'text-cyan-400', 'bg-cyan-500/10');
+          btn.classList.remove('border-transparent', 'opacity-75');
+          document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+          document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+        };
+      });
+
+      // 拆解滑桿與按鈕
+      document.getElementById('explode-slider').addEventListener('input', e => {
+        const val = parseFloat(e.target.value) / 100;
+        applyExplode(val);
+        AudioMgr.playServo(val);
+      });
+      document.getElementById('btn-explode-full').onclick = () => animateExplodeTo(1.0);
+      document.getElementById('btn-explode-reset').onclick = () => animateExplodeTo(0.0);
+
+      // 頻段與穿牆按鈕
+      document.querySelectorAll('.band-btn').forEach(btn => {
+        btn.onclick = () => {
+          AppState.band = btn.dataset.band;
+          AudioMgr.playBand(BAND_CONFIG[AppState.band].toneFreq);
+          syncPhysicsButtons();
+          updatePhysicsMetrics();
+        };
+      });
+      document.querySelectorAll('.wall-btn').forEach(btn => {
+        btn.onclick = () => {
+          AppState.wall = btn.dataset.wall;
+          AudioMgr.playClick();
+          syncPhysicsButtons();
+          updatePhysicsMetrics();
+        };
+      });
+
+      // 技術與設定開關
+      document.getElementById('chk-beamforming').onchange = e => { AppState.beamforming = e.target.checked; AudioMgr.playClick(); };
+      document.getElementById('chk-ofdma').onchange = e => { AppState.ofdma = e.target.checked; AudioMgr.playClick(); };
+      document.getElementById('chk-waves').onchange = e => { AppState.waves = e.target.checked; AudioMgr.playClick(); };
+      document.getElementById('set-sound').onchange = e => { AppState.soundEnabled = e.target.checked; };
+      document.getElementById('set-speech').onchange = e => { AppState.speechEnabled = e.target.checked; if (!e.target.checked) SpeechMgr.stop(); };
+      document.getElementById('set-labels').onchange = e => { AppState.labelsEnabled = e.target.checked; };
+      document.getElementById('set-autorotate').onchange = e => { AppState.autoRotate = e.target.checked; };
+
+      // 展場主題切換
+      document.getElementById('theme-dark').onclick = () => {
+        AppState.theme = 'dark';
+        document.body.classList.remove('light-ui');
+        scene.background = new THREE.Color(0x060b14);
+        scene.fog = new THREE.FogExp2(0x060b14, 0.022);
+        hemiLight.intensity = 0.75;
+        AudioMgr.playClick();
+      };
+      document.getElementById('theme-light').onclick = () => {
+        AppState.theme = 'light';
+        document.body.classList.add('light-ui');
+        scene.background = new THREE.Color(0xdbeafe);
+        scene.fog = new THREE.FogExp2(0xdbeafe, 0.015);
+        hemiLight.intensity = 1.45;
+        AudioMgr.playClick();
+      };
+
+      // 回到全景與快速視角
+      document.getElementById('btn-reset-overview').onclick = () => {
+        AudioMgr.playClick();
+        highlightBox.visible = false;
+        moveCameraTo(CAMERA_VIEWS.overview.pos, CAMERA_VIEWS.overview.target);
+      };
+      document.querySelectorAll('.cam-btn').forEach(btn => {
+        btn.onclick = () => {
+          AudioMgr.playClick();
+          const v = CAMERA_VIEWS[btn.dataset.view];
+          if (v) moveCameraTo(v.pos, v.target);
+          if (btn.dataset.view === 'exploded' && AppState.explode < 0.5) animateExplodeTo(1.0);
+        };
+      });
+
+      // 收合/展開右側面板（手機端預設收合以保留最大 3D 視野）
+      const panel = document.getElementById('control-panel');
+      let panelOpen = window.innerWidth >= 768;
+      function updatePanelVisibility() {
+        panel.classList.toggle('translate-x-[120%]', !panelOpen);
+        document.getElementById('toggle-panel-text').textContent = panelOpen ? '收合面板' : '控制面板';
+      }
+      updatePanelVisibility();
+      document.getElementById('btn-toggle-panel').onclick = () => {
+        panelOpen = !panelOpen;
+        AudioMgr.playClick();
+        updatePanelVisibility();
+      };
+
+      // 關閉教學詳情卡
+      document.getElementById('btn-close-info').onclick = () => {
+        document.getElementById('info-card').classList.add('translate-y-6', 'opacity-0', 'pointer-events-none');
+        highlightBox.visible = false;
+        SpeechMgr.stop();
+      };
+    }
+
+    // 啟動應用程式
+    window.onload = function () {
+      initThree();
+      initFloatingLabels();
+      initUI();
+      updatePhysicsMetrics();
+      animate();
+    };
+  </script>
+</body>
+</html>

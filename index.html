@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Wi-Fi 原理與路由器立體拆解｜3D 互動實驗室</title>
+  <meta name="description" content="用 3D 互動方式學習 Wi-Fi 原理：立體拆解 Wi-Fi 7 路由器、模擬 2.4／5／6 GHz 穿牆衰減、觀察 QAM 調變、波束成形與 OFDMA，內含課程、導覽與測驗。" />
+  <meta name="keywords" content="Wi-Fi, 路由器, 電磁波, 3D, Three.js, 教學, 資訊科技, 物理, PWA" />
+  <meta name="author" content="Wi-Fi 3D Lab" />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#060b14" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#0ea5e9" media="(prefers-color-scheme: light)" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Wi-Fi 3D" />
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+
+  <!-- Open Graph（分享到社群時的預覽） -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Wi-Fi 原理與路由器立體拆解｜3D 互動實驗室" />
+  <meta property="og:description" content="拆解 Wi-Fi 7 路由器、模擬穿牆衰減、看懂 QAM 與波束成形的 3D 教學網站。" />
+  <meta property="og:image" content="icons/icon-512.png" />
+
+  <!-- 字型（離線時自動退回系統字型） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <a class="skip-link" href="#control-panel">跳到控制面板</a>
+
+  <!-- 載入畫面 -->
+  <div id="loader" class="loader" role="status" aria-live="polite">
+    <div class="loader-icon" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <p class="loader-title">Wi-Fi 3D 互動實驗室</p>
+    <p id="loader-text" class="loader-text">正在建立 3D 場景…</p>
+  </div>
+
+  <!-- 3D 畫布 -->
+  <main id="canvas-container" class="canvas-container" aria-label="3D 互動場景"></main>
+  <div id="labels-layer" class="labels-layer"></div>
+
+  <!-- WebGL 不支援時的替代畫面 -->
+  <div id="webgl-fallback" class="webgl-fallback" hidden>
+    <h2>⚠️ 這個瀏覽器無法顯示 3D 畫面</h2>
+    <p>請改用最新版的 Chrome、Edge、Safari 或 Firefox，並確認已開啟「硬體加速」。課程、實驗計算與測驗仍可在右側面板使用。</p>
+  </div>
+
+  <!-- 頂部列 -->
+  <header class="topbar">
+    <div class="brand glass">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8.3 15a5.2 5.2 0 0 1 7.4 0M5.1 11.9a9.8 9.8 0 0 1 13.8 0M1.9 8.7a14.3 14.3 0 0 1 20.2 0" />
+          <circle cx="12" cy="18.6" r="1.1" fill="currentColor" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Wi-Fi 3D 互動實驗室</h1>
+        <div class="hud" aria-live="polite">
+          <span id="hud-band" class="chip">5 GHz</span>
+          <span id="hud-speed" class="mono">— Mbps</span>
+          <span id="hud-rssi" class="mono hud-extra">牆後 — dBm</span>
+          <span id="hud-offline" class="chip chip-warn" hidden>離線模式</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-tour" class="btn glass btn-accent" type="button" title="開始導覽模式">
+        <span aria-hidden="true">▶</span><span class="btn-label">導覽</span>
+      </button>
+      <button id="btn-overview" class="btn glass" type="button" title="回到全景">
+        <span aria-hidden="true">⌂</span><span class="btn-label">全景</span>
+      </button>
+      <button id="btn-panel" class="btn glass" type="button" aria-controls="control-panel" aria-expanded="true" title="展開／收合面板">
+        <span aria-hidden="true">☰</span><span class="btn-label" id="btn-panel-label">面板</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 控制與教學面板（桌機：右側欄；手機：底部抽屜） -->
+  <aside id="control-panel" class="panel glass" aria-label="控制與教學面板">
+    <div class="sheet-handle" id="sheet-handle" aria-hidden="true"><span></span></div>
+
+    <nav class="tabs" role="tablist" aria-label="面板分頁">
+      <button class="tab" role="tab" type="button" data-tab="explode" aria-selected="true"><span aria-hidden="true">🧩</span>拆解</button>
+      <button class="tab" role="tab" type="button" data-tab="lab" aria-selected="false"><span aria-hidden="true">📡</span>實驗</button>
+      <button class="tab" role="tab" type="button" data-tab="learn" aria-selected="false"><span aria-hidden="true">📘</span>課程</button>
+      <button class="tab" role="tab" type="button" data-tab="quiz" aria-selected="false"><span aria-hidden="true">📝</span>測驗</button>
+      <button class="tab" role="tab" type="button" data-tab="settings" aria-selected="false"><span aria-hidden="true">⚙️</span>設定</button>
+    </nav>
+
+    <div class="panel-body scroll">
+      <!-- ============ 分頁 1：立體拆解 ============ -->
+      <section id="tab-explode" class="tab-page" role="tabpanel">
+        <div class="card">
+          <div class="row-between">
+            <h3 class="card-title">立體爆炸拆解</h3>
+            <output id="explode-value" class="mono accent">0%</output>
+          </div>
+          <input id="explode-slider" class="slider" type="range" min="0" max="100" value="0" aria-label="拆解程度" />
+          <div class="grid-2">
+            <button id="btn-explode-full" class="btn-soft" type="button">🚀 完全拆解</button>
+            <button id="btn-explode-reset" class="btn-soft btn-muted" type="button">🔄 組合復位</button>
+          </div>
+        </div>
+        <h3 class="section-title">路由器 9 大零件 <small>點選即可特寫</small></h3>
+        <div id="parts-list" class="list"></div>
+        <p class="hint">💡 拆解超過 40% 時，3D 畫面會出現零件編號，也可以直接點選。</p>
+      </section>
+
+      <!-- ============ 分頁 2：物理實驗 ============ -->
+      <section id="tab-lab" class="tab-page" role="tabpanel" hidden>
+        <div class="card readout" aria-live="polite">
+          <div class="readout-head">
+            <span>牆後筆電即時鏈路</span>
+            <span id="ro-quality" class="badge">—</span>
+          </div>
+          <div class="meter"><span id="ro-meter"></span></div>
+          <dl class="readout-grid">
+            <div><dt>訊號 RSSI</dt><dd id="ro-rssi" class="mono">—</dd></div>
+            <div><dt>雜訊底</dt><dd id="ro-noise" class="mono">—</dd></div>
+            <div><dt>SNR</dt><dd id="ro-snr" class="mono">—</dd></div>
+            <div><dt>調變方式</dt><dd id="ro-mod" class="mono">—</dd></div>
+            <div><dt>PHY 速率</dt><dd id="ro-phy" class="mono">—</dd></div>
+            <div><dt>實際速率</dt><dd id="ro-thr" class="mono accent">—</dd></div>
+            <div><dt>延遲</dt><dd id="ro-lat" class="mono">—</dd></div>
+            <div><dt>路徑損耗</dt><dd id="ro-path" class="mono">—</dd></div>
+          </dl>
+          <div class="constellation-wrap">
+            <canvas id="constellation" width="220" height="220" aria-label="即時 QAM 星座圖"></canvas>
+            <p class="constellation-cap">即時星座圖：每個點是一個接收到的符號。雜訊越大，點越散，太散就要「降階」。</p>
+          </div>
+          <div class="grid-2">
+            <button id="btn-record" class="btn-soft" type="button">📋 記錄這筆數據</button>
+            <button id="btn-compare" class="btn-soft btn-muted" type="button">⚖️ 三頻段比較</button>
+          </div>
+        </div>
+
+        <h3 class="section-title">① Wi-Fi 頻段</h3>
+        <div id="band-buttons" class="seg seg-3"></div>
+        <p id="band-desc" class="desc-box"></p>
+
+        <h3 class="section-title">② 障礙牆材質 <small id="wall-loss-text"></small></h3>
+        <div id="wall-buttons" class="seg seg-4"></div>
+
+        <h3 class="section-title">③ 環境參數</h3>
+        <div class="card">
+          <label class="row-between" for="dist-slider"><span>筆電與路由器距離</span><output id="dist-value" class="mono accent">10 m</output></label>
+          <input id="dist-slider" class="slider" type="range" min="7" max="20" step="0.5" value="10" />
+          <label class="row-between" for="clients-slider"><span>連線裝置數</span><output id="clients-value" class="mono accent">5 台</output></label>
+          <input id="clients-slider" class="slider" type="range" min="1" max="40" value="5" />
+        </div>
+
+        <h3 class="section-title">④ 關鍵技術開關</h3>
+        <div class="list">
+          <label class="switch-row"><span><b>波束成形 Beamforming</b><small>集中能量射向裝置（+4 dB）</small></span><input id="chk-beam" type="checkbox" class="switch" checked /></label>
+          <label class="switch-row"><span><b>OFDMA 多工</b><small>多裝置同時傳輸，降低延遲</small></span><input id="chk-ofdma" type="checkbox" class="switch" checked /></label>
+          <label class="switch-row"><span><b>電磁波擴散動畫</b><small>波紋密度代表頻率高低</small></span><input id="chk-waves" type="checkbox" class="switch" checked /></label>
+        </div>
+
+        <h3 class="section-title">🔍 探究任務</h3>
+        <div id="missions" class="list"></div>
+
+        <h3 class="section-title">📋 實驗記錄表 <small id="record-count">0 筆</small></h3>
+        <div class="table-wrap">
+          <table class="data-table compact" id="record-table">
+            <thead><tr><th>頻段</th><th>牆</th><th>距離</th><th>RSSI</th><th>調變</th><th>速率</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="grid-2">
+          <button id="btn-export" class="btn-soft" type="button">⬇️ 匯出 CSV</button>
+          <button id="btn-clear-records" class="btn-soft btn-muted" type="button">🗑️ 清除記錄</button>
+        </div>
+      </section>
+
+      <!-- ============ 分頁 3：課程 ============ -->
+      <section id="tab-learn" class="tab-page" role="tabpanel" hidden>
+        <div class="progress-card card">
+          <div class="row-between"><span class="card-title">學習進度</span><span id="learn-progress-text" class="mono accent">0 / 10</span></div>
+          <div class="meter"><span id="learn-progress-bar"></span></div>
+        </div>
+        <div id="lessons" class="lessons"></div>
+
+        <h3 id="calc-anchor" class="section-title">🧮 互動計算機</h3>
+        <div class="card">
+          <h4 class="card-title">波長計算機　c = f × λ</h4>
+          <label class="row-between" for="calc-freq"><span>頻率</span><output id="calc-freq-val" class="mono accent">2.40 GHz</output></label>
+          <input id="calc-freq" class="slider" type="range" min="0.5" max="7.2" step="0.05" value="2.4" />
+          <div class="calc-out">
+            <div><small>波長 λ</small><b id="calc-lambda" class="mono">12.5 cm</b></div>
+            <div><small>半波偶極天線長</small><b id="calc-dipole" class="mono">6.25 cm</b></div>
+          </div>
+          <div class="wave-preview"><canvas id="wave-canvas" width="300" height="60" aria-hidden="true"></canvas></div>
+        </div>
+        <div class="card">
+          <h4 class="card-title">功率換算器　dBm ⇄ mW</h4>
+          <label class="row-between" for="calc-dbm"><span>功率</span><output id="calc-dbm-val" class="mono accent">20 dBm</output></label>
+          <input id="calc-dbm" class="slider" type="range" min="-100" max="30" step="1" value="20" />
+          <div class="calc-out">
+            <div><small>等於</small><b id="calc-mw" class="mono">100 mW</b></div>
+            <div><small>相對 1 mW</small><b id="calc-ratio" class="mono">× 100</b></div>
+          </div>
+        </div>
+
+        <h3 class="section-title">📖 名詞小辭典</h3>
+        <input id="glossary-search" class="search" type="search" placeholder="搜尋名詞，例如：SNR、OFDMA…" aria-label="搜尋名詞" />
+        <dl id="glossary" class="glossary"></dl>
+      </section>
+
+      <!-- ============ 分頁 4：測驗 ============ -->
+      <section id="tab-quiz" class="tab-page" role="tabpanel" hidden>
+        <div class="card">
+          <div class="row-between">
+            <h3 class="card-title">Wi-Fi 原理與結構測驗</h3>
+            <span id="quiz-score" class="badge badge-ok">0 / 12</span>
+          </div>
+          <div class="meter"><span id="quiz-bar"></span></div>
+          <p class="hint">每題只能作答一次，答完會顯示解析。選項順序每次都會重新排列。</p>
+        </div>
+        <div id="quiz-list" class="list"></div>
+        <div id="quiz-result" class="card result" hidden></div>
+        <button id="btn-quiz-retry" class="btn-soft" type="button">🔁 重新測驗</button>
+      </section>
+
+      <!-- ============ 分頁 5：設定 ============ -->
+      <section id="tab-settings" class="tab-page" role="tabpanel" hidden>
+        <div class="list">
+          <label class="switch-row"><span><b>🔊 互動音效</b></span><input id="set-sound" type="checkbox" class="switch" checked /></label>
+          <label class="switch-row"><span><b>🗣️ 中文語音導覽</b><small id="speech-support"></small></span><input id="set-speech" type="checkbox" class="switch" checked /></label>
+          <label class="switch-row"><span><b>🏷️ 3D 懸浮標籤</b></span><input id="set-labels" type="checkbox" class="switch" checked /></label>
+          <label class="switch-row"><span><b>🔄 場景自動旋轉</b></span><input id="set-autorotate" type="checkbox" class="switch" /></label>
+          <label class="switch-row"><span><b>🐢 減少動態效果</b><small>降低動畫速度，減輕暈眩感</small></span><input id="set-reduced" type="checkbox" class="switch" /></label>
+        </div>
+
+        <div class="card">
+          <h4 class="card-title">💡 顯示主題</h4>
+          <div class="seg seg-2" id="theme-buttons">
+            <button type="button" data-theme="dark">🌙 科技暗黑</button>
+            <button type="button" data-theme="light">☀️ 展場明亮</button>
+          </div>
+          <h4 class="card-title">🎮 畫質</h4>
+          <div class="seg seg-2" id="quality-buttons">
+            <button type="button" data-quality="high">✨ 高畫質</button>
+            <button type="button" data-quality="low">🔋 省電模式</button>
+          </div>
+        </div>
+
+        <div class="card" id="install-card">
+          <h4 class="card-title">📲 安裝成 App（PWA）</h4>
+          <p class="hint" id="install-hint">安裝後可以從主畫面全螢幕開啟，第一次載入後也能離線使用。</p>
+          <button id="btn-install" class="btn-soft" type="button" hidden>⬇️ 安裝到這台裝置</button>
+        </div>
+
+        <div class="card hint-card">
+          <b>操作提示</b>
+          <ul>
+            <li>桌機：左鍵拖曳旋轉、滾輪縮放、右鍵平移</li>
+            <li>手機／平板：單指旋轉、雙指縮放與平移</li>
+            <li>點 3D 零件或 4 位角色，可以特寫並聽語音導覽</li>
+            <li>鍵盤快捷鍵：<kbd>1</kbd>–<kbd>5</kbd> 切換分頁、<kbd>T</kbd> 導覽、<kbd>H</kbd> 全景、<kbd>Esc</kbd> 關閉卡片</li>
+          </ul>
+        </div>
+        <button id="btn-reset-all" class="btn-soft btn-muted" type="button">♻️ 重設所有設定與進度</button>
+        <p class="version">版本 <span id="app-version"></span>｜<a href="https://github.com/" target="_blank" rel="noopener" id="repo-link">GitHub 原始碼</a></p>
+      </section>
+    </div>
+  </aside>
+
+  <!-- 零件／角色說明卡 -->
+  <section id="info-card" class="info-card glass" aria-live="polite" hidden>
+    <div class="info-head">
+      <span id="info-badge" class="badge">硬體構造</span>
+      <h2 id="info-title">標題</h2>
+      <button id="btn-info-close" class="icon-btn" type="button" aria-label="關閉說明卡">✕</button>
+    </div>
+    <p id="info-desc" class="info-desc"></p>
+    <p id="info-specs" class="info-specs mono" hidden></p>
+    <div class="info-actions">
+      <button id="btn-info-speak" class="btn-soft" type="button">🔊 語音導覽</button>
+      <button id="btn-info-prev" class="btn-soft btn-muted" type="button" hidden>‹ 上一個</button>
+      <button id="btn-info-next" class="btn-soft btn-muted" type="button" hidden>下一個 ›</button>
+      <button id="btn-info-action" class="btn-soft btn-violet" type="button" hidden>執行示範</button>
+    </div>
+  </section>
+
+  <!-- 導覽模式卡 -->
+  <section id="tour-card" class="info-card tour-card glass" aria-live="polite" hidden>
+    <div class="info-head">
+      <span id="tour-step" class="badge">導覽 1 / 10</span>
+      <h2 id="tour-title">標題</h2>
+      <button id="btn-tour-close" class="icon-btn" type="button" aria-label="結束導覽">✕</button>
+    </div>
+    <div class="tour-dots" id="tour-dots" aria-hidden="true"></div>
+    <p id="tour-text" class="info-desc"></p>
+    <div class="info-actions">
+      <button id="btn-tour-prev" class="btn-soft btn-muted" type="button">‹ 上一步</button>
+      <button id="btn-tour-speak" class="btn-soft" type="button">🔊</button>
+      <button id="btn-tour-next" class="btn-soft btn-violet" type="button">下一步 ›</button>
+    </div>
+  </section>
+
+  <!-- 底部快速視角 -->
+  <nav id="viewbar" class="viewbar glass scroll-x" aria-label="快速視角"></nav>
+
+  <!-- 提示訊息 -->
+  <div id="toast-host" class="toast-host" aria-live="polite"></div>
+
+  <!-- 第三方函式庫（Service Worker 會快取，離線也能用） -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <!-- 應用程式 -->
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pwa.js"></script>
+</body>
+</html>
